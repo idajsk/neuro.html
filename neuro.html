@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Neuro Quiz — Swipe Cards</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg1:#0f1226; --bg2:#1c1740; --glass:rgba(255,255,255,.08); --glass-2:rgba(255,255,255,.16);
+      --text:#f3f6ff; --muted:#c8d0ff; --accent:#9d8cff; --good:#34d399; --bad:#f87171;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; color:var(--text); font-family:Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      min-height:100vh; overflow:hidden;
+   background: url("https://images.unsplash.com/photo-1628432337777-bdc12ebda14e?q=80&w=1170&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D") no-repeat center center fixed;
+  background-size: cover;
+    }
+    /* soft moving background orbs */
+    .orb{position:fixed; width:60vmax; height:60vmax; border-radius:50%; filter:blur(60px); opacity:.25; pointer-events:none; mix-blend-mode:screen}
+    .orb.one{background:#6b5bff; top:-20vmax; left:-10vmax; animation:float 20s ease-in-out infinite alternate}
+    .orb.two{background:#b14dff; bottom:-30vmax; right:-10vmax; animation:float 26s ease-in-out 1s infinite alternate}
+    @keyframes float{to{transform:translate(4vmax, 6vmax) scale(1.05)}}
+
+    header{
+      position:fixed; inset:0 0 auto 0; padding:14px 18px; display:flex; align-items:center; gap:12px; z-index:3;
+      background:linear-gradient(#00000066, #0000);
+      backdrop-filter:saturate(1.2) blur(2px);
+    }
+    .title{font-weight:800; letter-spacing:.5px}
+    .chip{border:1px solid var(--glass-2); background:var(--glass); padding:6px 10px; border-radius:999px; font-size:12px; color:var(--muted)}
+    .spacer{flex:1}
+    .toggle{
+      display:inline-flex; align-items:center; gap:10px; cursor:pointer; user-select:none;
+      border:1px solid var(--glass-2); background:var(--glass); padding:6px 10px; border-radius:999px; font-size:12px; color:var(--muted);
+    }
+    .toggle input{appearance:none; width:34px; height:18px; background:#00000055; border-radius:999px; position:relative; outline:none; transition:.2s; border:1px solid #ffffff22}
+    .toggle input:checked{background:#00000088}
+    .toggle input::after{content:""; position:absolute; left:2px; top:2px; width:14px; height:14px; border-radius:50%; background:var(--accent); transition:.2s}
+    .toggle input:checked::after{transform:translateX(16px)}
+
+    main{position:fixed; inset:64px 0 0 0; display:grid; place-items:center; padding:20px}
+
+    .stack{position:relative; width:min(820px, 92vw); height:min(560px, 76vh)}
+
+    .card{
+      position:absolute; inset:0; background:linear-gradient(180deg, #ffffff10, #ffffff05);
+      border:1px solid #ffffff22; border-radius:24px; padding:20px 20px 16px; display:flex; flex-direction:column; gap:18px;
+      box-shadow:0 30px 60px #00000055; backdrop-filter: blur(14px) saturate(1.4); transform-origin:50% 80%;
+      touch-action:pan-y; /* allow horizontal swipes */
+    }
+    .card.hidden{display:none}
+    .card h2{margin:0; font-weight:800; line-height:1.2}
+    .qnum{font:600 12px/1 Inter, sans-serif; letter-spacing:1.4px; text-transform:uppercase; color:var(--muted)}
+
+    .grow{flex:1; display:flex; align-items:center}
+    .question{font-size:clamp(20px, 2.6vw, 28px); line-height:1.35}
+
+    .answer{
+      display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:auto
+    }
+    .answer input{
+      flex:1 1 280px; min-width:200px; border-radius:12px; outline:none; border:1px solid #ffffff22; background:#0e0e1a; color:var(--text);
+      font:600 16px/1.2 Inter, sans-serif; padding:14px 14px;
+    }
+    .btn{border:none; border-radius:12px; padding:12px 14px; font:700 14px/1 Inter, sans-serif; cursor:pointer}
+    .btn.primary{background:var(--accent); color:#0a0617}
+    .btn.ghost{background:transparent; color:var(--muted); border:1px solid #ffffff22}
+
+    .result{font:600 14px/1.4 Inter, sans-serif; color:var(--muted); padding:10px 12px; border-radius:10px; background:#ffffff0e; border:1px solid #ffffff22}
+
+    .footer{display:flex; align-items:center; gap:12px; justify-content:space-between}
+    .progress{height:8px; width:100%; background:#ffffff14; border-radius:999px; overflow:hidden}
+    .progress > i{display:block; height:100%; width:0%; background:linear-gradient(90deg, var(--accent), #7ed0ff)}
+
+    .pill{display:inline-flex; align-items:center; gap:8px; padding:8px 10px; border-radius:999px; background:#ffffff10; border:1px solid #ffffff22; color:var(--muted)}
+
+    .nav{display:flex; gap:8px}
+
+    .kbd{font-family:"JetBrains Mono", monospace; font-size:12px; background:#00000066; padding:2px 6px; border-radius:6px; border:1px solid #ffffff22}
+
+    .fade{animation:fade .3s ease both}
+    @keyframes fade{from{opacity:0; transform:translateY(8px)} to{opacity:1; transform:none}}
+  </style>
+</head>
+<body>
+  <div class="orb one"></div>
+  <div class="orb two"></div>
+  <header>
+    <div class="title">🧠 Neuro Swipe Quiz</div>
+    <span class="chip" id="score">Score 0 / 0</span>
+    <span class="chip" id="streak">Streak 0🔥</span>
+    <div class="spacer"></div>
+    <label class="toggle" title="Flip this if you want the quiz to roast you for wrong answers.">
+      <span>Mean mode</span>
+      <input id="meanToggle" type="checkbox" checked>
+    </label>
+  </header>
+
+  <main>
+    <div class="stack" id="stack"></div>
+  </main>
+
+  <template id="cardTemplate">
+    <div class="card fade">
+      <div class="qnum"></div>
+      <div class="grow">
+        <h2 class="question"></h2>
+      </div>
+      <div class="answer">
+        <input type="text" placeholder="Type your answer… (or hit ⏎)" autocomplete="off" />
+        <button class="btn primary checkBtn">Check</button>
+        <button class="btn ghost revealBtn" title="Show the expected answer">Show Answer</button>
+      </div>
+      <div class="footer">
+        <div class="pill" id="result"><span class="result">Ready when you are.</span></div>
+        <div class="nav">
+          <button class="btn ghost prevBtn" title="Previous (←)">← Prev</button>
+          <button class="btn primary nextBtn" title="Next (→ or swipe)">Next →</button>
+        </div>
+      </div>
+      <div class="progress"><i></i></div>
+    </div>
+  </template>
+
+  <script>
+    // --- DATA --------------------------------------------------------------
+    const QA = [
+      {q:"Which structure connects the two cerebral hemispheres?", a:"Corpus callosum"},
+      {q:"What type of glial cell is responsible for myelinating axons in the central nervous system?", a:"Oligodendrocytes"},
+      {q:"Which part of the neuron receives synaptic input?", a:"Dendrites"},
+      {q:"The primary visual cortex is located in which lobe?", a:"Occipital lobe"},
+      {q:"Which brainstem structure is involved in autonomic functions such as breathing and heart rate?", a:"Medulla oblongata"},
+      {q:"What is the main excitatory neurotransmitter in the CNS?", a:"Glutamate"},
+      {q:"Which nucleus in the thalamus relays sensory information from the body to the cortex?", a:"Ventral posterolateral nucleus; VPL"},
+      {q:"What is the function of the substantia nigra?", a:"Production of dopamine; involved in movement regulation"},
+      {q:"Which cranial nerve is responsible for facial expressions?", a:"Facial nerve; CN VII"},
+      {q:"Name the main inhibitory neurotransmitter in the CNS.", a:"Gamma-aminobutyric acid; GABA"},
+      {q:"What is the blood-brain barrier primarily formed by?", a:"Endothelial cells with tight junctions"},
+      {q:"Which lobe of the cerebellum is involved in fine motor coordination?", a:"Posterior lobe"},
+      {q:"Broca’s area is associated with which function?", a:"Speech production"},
+      {q:"Which neurotransmitter is primarily associated with mood regulation and is implicated in depression?", a:"Serotonin"},
+      {q:"What is the resting membrane potential of a typical neuron?", a:"Approximately -70 mV"},
+      {q:"Which part of the neuron generates action potentials?", a:"Axon hillock"},
+      {q:"What is the primary role of microglia?", a:"Immune surveillance in the CNS"},
+      {q:"Which layer of the meninges is directly adhered to the brain surface?", a:"Pia mater"},
+      {q:"Where are cerebrospinal fluid (CSF) produced?", a:"Choroid plexus"},
+      {q:"Which tract carries pain and temperature sensation from the body to the brain?", a:"Spinothalamic tract"},
+      {q:"The hippocampus is primarily involved in which function?", a:"Memory formation"},
+      {q:"Which type of receptor responds to stretch in muscles?", a:"Muscle spindle"},
+      {q:"Which part of the brain regulates circadian rhythms?", a:"Suprachiasmatic nucleus"},
+      {q:"What type of glial cell forms the myelin sheath in the peripheral nervous system?", a:"Schwann cells"},
+      {q:"Which area of the hypothalamus controls thirst and water balance?", a:"Supraoptic and paraventricular nuclei"},
+      {q:"Which type of synapse uses gap junctions for direct electrical communication?", a:"Electrical synapse"},
+      {q:"What is the function of the basal ganglia?", a:"Regulation of voluntary motor movements and procedural learning"},
+      {q:"Which cortical layer contains large pyramidal neurons called Betz cells?", a:"Layer V"},
+      {q:"Name the main sensory pathway for fine touch and proprioception.", a:"Dorsal column–medial lemniscal pathway"},
+      {q:"Which cranial nerve controls the muscles of mastication?", a:"Trigeminal nerve; CN V"},
+      {q:"What is the main function of the amygdala?", a:"Processing emotions, particularly fear"},
+      {q:"Which brain region is primarily responsible for coordinating voluntary movement?", a:"Cerebellum"},
+      {q:"Which cells form the blood-brain barrier?", a:"Endothelial cells with astrocytic end-feet"},
+      {q:"The Wernicke’s area is important for which function?", a:"Language comprehension"},
+      {q:"Which ion is most responsible for the depolarization phase of an action potential?", a:"Sodium; Na+"},
+      {q:"Which ion is most responsible for repolarization of the neuron after an action potential?", a:"Potassium; K+"},
+      {q:"The substantia gelatinosa is located in which part of the spinal cord?", a:"Dorsal horn; lamina II"},
+      {q:"Which pathway is responsible for voluntary motor control of distal muscles?", a:"Corticospinal tract; pyramidal tract"},
+      {q:"Name the primary sensory cortex.", a:"Postcentral gyrus"},
+      {q:"Which cranial nerve mediates vision?", a:"Optic nerve; CN II"},
+      {q:"Which type of glial cell is involved in ion homeostasis and support of neurons?", a:"Astrocytes"},
+      {q:"The fornix is associated with which brain function?", a:"Memory (connects hippocampus to hypothalamus)"},
+      {q:"What is the main excitatory receptor type at glutamatergic synapses?", a:"AMPA and NMDA receptors"},
+      {q:"Which part of the brain is affected in Parkinson’s disease?", a:"Substantia nigra pars compacta"},
+      {q:"Which neuroanatomical structure is involved in the relay of auditory information to the cortex?", a:"Medial geniculate nucleus of the thalamus"},
+      {q:"Which cells myelinate multiple axons simultaneously?", a:"Oligodendrocytes"},
+      {q:"The central canal of the spinal cord contains which fluid?", a:"Cerebrospinal fluid; CSF"},
+      {q:"Which structure is involved in fear conditioning?", a:"Amygdala"},
+      {q:"Which cranial nerve is responsible for taste on the anterior two-thirds of the tongue?", a:"Facial nerve; CN VII"},
+      {q:"Which brain area is associated with voluntary eye movements?", a:"Frontal eye fields"},
+      {q:"Which cortical area initiates voluntary movements of the body?", a:"Primary motor cortex; precentral gyrus"},
+      {q:"Which structure connects the hippocampus to the mammillary bodies?", a:"Fornix"},
+      {q:"Which glial cells are responsible for removing debris after CNS injury?", a:"Microglia"},
+      {q:"Which brainstem nucleus is the main source of noradrenaline?", a:"Locus coeruleus"},
+      {q:"Which spinal tract conveys unconscious proprioception?", a:"Spinocerebellar tract"},
+      {q:"Which cells form the ependymal lining of the ventricles?", a:"Ependymal cells"},
+      {q:"Which lobe of the cerebrum is responsible for somatosensory perception?", a:"Parietal lobe"},
+      {q:"Which cranial nerve mediates hearing and balance?", a:"Vestibulocochlear nerve; CN VIII"},
+      {q:"The medial longitudinal fasciculus primarily coordinates which function?", a:"Eye movements and head coordination"},
+      {q:"Which receptor type mediates fast inhibitory neurotransmission via chloride ions?", a:"GABA_A receptor"},
+      {q:"Which thalamic nucleus relays visual information to the cortex?", a:"Lateral geniculate nucleus"},
+      {q:"The periaqueductal gray is primarily involved in which function?", a:"Pain modulation and defensive behavior"},
+      {q:"Which artery primarily supplies the lateral surface of the cerebral hemisphere?", a:"Middle cerebral artery"},
+      {q:"Which structure produces cerebrospinal fluid?", a:"Choroid plexus"},
+      {q:"Which neurotransmitter is deficient in Alzheimer’s disease?", a:"Acetylcholine"},
+      {q:"Which brain structure regulates endocrine function through the pituitary gland?", a:"Hypothalamus"},
+      {q:"Which tract carries voluntary motor commands from the cortex to the spinal cord?", a:"Corticospinal tract"},
+      {q:"Which nucleus in the thalamus relays motor information from the cerebellum?", a:"Ventral lateral nucleus"},
+      {q:"Which cortical area is responsible for language comprehension?", a:"Wernicke’s area"},
+      {q:"Which ion channel opens during the rising phase of an action potential?", a:"Voltage-gated sodium channels"},
+      {q:"Which cranial nerve controls the lateral rectus muscle of the eye?", a:"Abducens nerve; CN VI"},
+      {q:"Which type of neuron has a single axon and multiple dendrites?", a:"Multipolar neuron"},
+      {q:"Which layer of the cerebral cortex contains the most pyramidal neurons?", a:"Layer V"},
+      {q:"Which brain area integrates sensory input to maintain balance?", a:"Cerebellum"},
+      {q:"Which neurotransmitter is involved in reward and addiction pathways?", a:"Dopamine"},
+      {q:"The lateral horn of the spinal cord contains which type of neurons?", a:"Autonomic (sympathetic) motor neurons"},
+      {q:"Which cranial nerve mediates the gag reflex?", a:"Glossopharyngeal nerve; CN IX"},
+      {q:"Which fiber system connects different cortical areas within the same hemisphere?", a:"Association fibers"},
+      {q:"Which part of the neuron contains synaptic vesicles?", a:"Axon terminal; synaptic bouton"},
+      {q:"Which structure relays olfactory information directly to the cortex without thalamic relay?", a:"Olfactory bulb"},
+      {q:"Which cells regulate extracellular potassium in the CNS?", a:"Astrocytes"},
+      {q:"Which type of glial cell contributes to the formation of scar tissue after CNS injury?", a:"Astrocytes"},
+      {q:"Which spinal cord tract carries motor information to proximal muscles?", a:"Corticospinal (ventromedial) / Reticulospinal tract"},
+      {q:"Which brainstem structure contains the cardiac and respiratory centers?", a:"Medulla oblongata"},
+      {q:"Which type of synapse releases neurotransmitter in response to calcium influx?", a:"Chemical synapse"},
+      {q:"Which structure connects the cerebellum to the midbrain?", a:"Superior cerebellar peduncle"},
+      {q:"Which cranial nerve controls tongue movement?", a:"Hypoglossal nerve; CN XII"},
+      {q:"Which sensory receptor detects vibration and pressure?", a:"Pacinian corpuscle"},
+      {q:"Which brain structure is primarily involved in fear and emotional memory?", a:"Amygdala"},
+      {q:"Which type of receptor is activated by glutamate and allows calcium influx?", a:"NMDA receptor"},
+      {q:"Which part of the basal ganglia is primarily inhibitory?", a:"Globus pallidus internal segment; GPi"},
+      {q:"Which glial cells form the scaffold for neuronal migration during development?", a:"Radial glial cells"},
+      {q:"Which spinal cord lamina contains interneurons for reflexes?", a:"Lamina VII; intermediate zone"},
+      {q:"Which cranial nerve mediates sensation from the face?", a:"Trigeminal nerve; CN V"},
+      {q:"Which neurotransmitter is primarily released at neuromuscular junctions?", a:"Acetylcholine"},
+      {q:"Which area of the cortex integrates sensory input for spatial orientation?", a:"Posterior parietal cortex"},
+      {q:"Which type of receptor mediates slow excitatory neurotransmission via G-protein signaling?", a:"Metabotropic receptor; mGluR"},
+      {q:"Which tract conveys information about pain from the face to the brain?", a:"Trigeminal lemniscus"},
+      {q:"Which cerebellar structure coordinates trunk movements?", a:"Vermis"},
+      {q:"Which nucleus in the midbrain controls pupillary light reflex?", a:"Edinger-Westphal nucleus"},
+      {q:"Which lobe is involved in decision-making and executive function?", a:"Frontal lobe"},
+      {q:"Which cranial nerve mediates taste on the posterior one-third of the tongue?", a:"Glossopharyngeal nerve; CN IX"},
+      {q:"Which spinal tract is responsible for unconscious proprioception from the lower limbs?", a:"Dorsal spinocerebellar tract"},
+      {q:"Which structure is the main relay for sensory information to the cerebral cortex?", a:"Thalamus"},
+      {q:"Which neurotransmitter is primarily involved in motor control in the basal ganglia?", a:"Dopamine"},
+      {q:"Which type of neuron carries information from sensory receptors to the CNS?", a:"Afferent neuron"},
+      {q:"Which cranial nerve controls the superior oblique muscle of the eye?", a:"Trochlear nerve; CN IV"},
+      {q:"Which cells myelinate axons in the CNS and can myelinate multiple axons simultaneously?", a:"Oligodendrocytes"},
+      {q:"Which area of the hypothalamus regulates hunger and satiety?", a:"Lateral hypothalamus (hunger); ventromedial hypothalamus (satiety)"},
+      {q:"Which receptor is responsible for detecting stretch in muscles?", a:"Muscle spindle"},
+      {q:"Which type of synapse allows direct electrical communication between neurons?", a:"Electrical synapse"},
+      {q:"Which cranial nerve controls most of the muscles of facial expression?", a:"Facial nerve; CN VII"},
+      {q:"Which cortical layer contains stellate cells that are mostly sensory?", a:"Layer IV"},
+      {q:"Which tract carries voluntary motor commands to the limbs?", a:"Lateral corticospinal tract"},
+      {q:"Which part of the brain is primarily affected in Huntington’s disease?", a:"Striatum (caudate and putamen)"},
+      {q:"Which area integrates visual information for motion perception?", a:"Middle temporal visual area; MT/V5"},
+      {q:"Which type of glial cell regulates neurotransmitter levels at synapses?", a:"Astrocytes"},
+      {q:"Which cranial nerve mediates parasympathetic control of the heart?", a:"Vagus nerve; CN X"},
+      {q:"Which cortical area is associated with planning complex movements?", a:"Premotor cortex"},
+      {q:"Which brain structure is involved in consolidating short-term to long-term memory?", a:"Hippocampus"},
+      {q:"Which ion is primarily responsible for inhibitory postsynaptic potentials via GABA_A receptors?", a:"Chloride; Cl-"},
+      {q:"Which tract carries pain and temperature sensation from the body?", a:"Spinothalamic tract"},
+      {q:"Which part of the basal ganglia is excitatory to the thalamus indirectly via inhibition of GPi?", a:"Subthalamic nucleus"},
+      {q:"Which cranial nerve controls tongue movement?", a:"Hypoglossal nerve; CN XII"},
+      {q:"Which brainstem nucleus produces serotonin?", a:"Raphe nuclei"},
+      {q:"Which lobe of the cerebrum is associated with auditory processing?", a:"Temporal lobe"},
+      {q:"Which sensory receptor detects light touch?", a:"Meissner’s corpuscle"},
+      {q:"Which tract carries unconscious proprioception from the upper limbs?", a:"Cuneocerebellar tract"},
+      {q:"Which cortical area is responsible for voluntary eye movements?", a:"Frontal eye fields"},
+      {q:"Which cranial nerve controls chewing?", a:"Trigeminal nerve; CN V"},
+      {q:"Which layer of the meninges is thick and protective?", a:"Dura mater"},
+      {q:"Which tract carries motor commands from the cortex to axial muscles?", a:"Ventromedial corticospinal tract"},
+      {q:"Which neurotransmitter is primarily inhibitory in the CNS?", a:"GABA"},
+      {q:"Which brain structure relays auditory information to the cortex?", a:"Medial geniculate nucleus"},
+      {q:"Which cranial nerve controls the lateral rectus muscle of the eye?", a:"Abducens nerve; CN VI"},
+      {q:"Which glial cells form scar tissue in CNS injuries?", a:"Astrocytes"},
+      {q:"Which cortical area is responsible for understanding written language?", a:"Angular gyrus"},
+      {q:"Which structure forms the roof of the third ventricle and is involved in hormone regulation?", a:"Hypothalamus"},
+      {q:"Which tract carries fine touch and vibration from the body?", a:"Dorsal column–medial lemniscal pathway"},
+      {q:"Which cranial nerve mediates parasympathetic control of the pupils?", a:"Oculomotor nerve; CN III"},
+      {q:"Which brain structure is involved in reward and pleasure pathways?", a:"Nucleus accumbens"},
+      {q:"Which type of receptor responds to noxious stimuli?", a:"Nociceptor"},
+      {q:"Which cranial nerve mediates sensation from the anterior 2/3 of the tongue?", a:"Trigeminal nerve (general); Facial nerve CN VII (taste)"},
+      {q:"Which cortical area is responsible for producing written language?", a:"Exner’s area"},
+      {q:"Which tract carries voluntary motor commands to trunk muscles?", a:"Anterior corticospinal tract"},
+      {q:"Which structure in the midbrain contains dopaminergic neurons affected in Parkinson’s disease?", a:"Substantia nigra pars compacta"},
+      {q:"Which cranial nerve mediates parasympathetic control of salivary glands?", a:"Facial CN VII and Glossopharyngeal CN IX"},
+      {q:"Which part of the cerebellum coordinates fine distal limb movements?", a:"Lateral hemispheres of cerebellum"},
+      {q:"Which part of the basal ganglia is involved in initiating voluntary movements?", a:"Putamen"},
+      {q:"Which part of the spinal cord contains cell bodies of somatic motor neurons?", a:"Ventral horn"},
+      {q:"Which cranial nerve is responsible for swallowing?", a:"Glossopharyngeal CN IX and Vagus CN X"},
+      {q:"Which cortical area integrates sensory information for spatial awareness?", a:"Posterior parietal cortex"},
+      {q:"Which glial cell type maintains the blood-brain barrier?", a:"Astrocytes"},
+      {q:"Which receptor is ionotropic and activated by acetylcholine at the neuromuscular junction?", a:"Nicotinic acetylcholine receptor"},
+      {q:"Which brainstem structure controls eye movements via cranial nerves III, IV, and VI?", a:"Midbrain (III, IV) and Pons (VI)"},
+      {q:"Which structure links the limbic system to the frontal cortex?", a:"Cingulate gyrus"},
+      {q:"Which tract conveys pain and temperature from the face?", a:"Trigeminal lemniscus"},
+      {q:"Which cranial nerve controls the pharyngeal muscles for swallowing?", a:"Vagus nerve; CN X"},
+      {q:"Which cortical layer receives thalamic sensory input?", a:"Layer IV"},
+      {q:"Which type of glial cell guides neurons during development?", a:"Radial glial cells"},
+      {q:"Which structure in the limbic system is involved in emotional regulation and fear responses?", a:"Amygdala"},
+      {q:"Which neurotransmitter is excitatory at neuromuscular junctions?", a:"Acetylcholine"},
+      {q:"Which cranial nerve is involved in hearing?", a:"Vestibulocochlear nerve; CN VIII"},
+      {q:"Which structure connects the cerebellum to the pons?", a:"Middle cerebellar peduncle"},
+      {q:"Which part of the hypothalamus regulates circadian rhythms?", a:"Suprachiasmatic nucleus"},
+      {q:"Which tract conveys unconscious proprioception from the lower limb?", a:"Dorsal spinocerebellar tract"},
+      {q:"Which cortical area is responsible for voluntary movement sequencing?", a:"Supplementary motor area"},
+      {q:"Which spinal tract is responsible for reflexive postural adjustments?", a:"Vestibulospinal tract"},
+      {q:"Which glial cell forms myelin in the PNS?", a:"Schwann cells"},
+      {q:"Which cortical area integrates visual and somatosensory information?", a:"Parietal-occipital association cortex"},
+      {q:"Which cranial nerve mediates taste from the anterior 2/3 of the tongue?", a:"Facial nerve; CN VII"},
+      {q:"Which brain region controls voluntary eye movement?", a:"Frontal eye fields"},
+      {q:"Which tract carries motor information for posture and balance?", a:"Reticulospinal tract"},
+      {q:"Which neurotransmitter is involved in the reward system?", a:"Dopamine"},
+      {q:"Which part of the basal ganglia inhibits unwanted movements?", a:"Globus pallidus interna"},
+      {q:"Which brain structure is primarily responsible for consolidation of long-term declarative memories?", a:"Hippocampus"},
+      {q:"Which receptor type is metabotropic and mediates slow synaptic responses?", a:"G-protein-coupled receptor"},
+      {q:"Which cranial nerve controls facial expression?", a:"Facial nerve; CN VII"},
+      {q:"Which cortical area is responsible for language production?", a:"Broca’s area"},
+      {q:"Which part of the cerebellum regulates axial muscle control?", a:"Vermis"},
+      {q:"Which tract carries fine touch and proprioception from the upper limbs?", a:"Cuneate fasciculus"},
+      {q:"Which brainstem nucleus produces norepinephrine?", a:"Locus coeruleus"},
+      {q:"Which cranial nerve mediates parasympathetic control of the lacrimal gland?", a:"Facial nerve; CN VII"},
+      {q:"Which type of neuron transmits signals from CNS to muscles?", a:"Efferent neuron"},
+      {q:"Which cortical layer is the main output layer to subcortical structures?", a:"Layer V"},
+      {q:"Which brain structure processes olfactory information?", a:"Olfactory bulb"},
+      {q:"Which cranial nerve is responsible for sensation of the face?", a:"Trigeminal nerve; CN V"},
+      {q:"Which tract conveys unconscious proprioception from the upper limb?", a:"Cuneocerebellar tract"},
+      {q:"Which part of the basal ganglia is excitatory to the GPi?", a:"Subthalamic nucleus"},
+      {q:"Which glial cell type is involved in CNS immune defense?", a:"Microglia"},
+      {q:"Which cranial nerve mediates the corneal reflex?", a:"Trigeminal (V, sensory) & Facial (VII, motor)"},
+      {q:"Which structure connects the hypothalamus to the pituitary?", a:"Infundibulum"},
+      {q:"Which neurotransmitter is primarily inhibitory in the CNS?", a:"GABA"},
+      {q:"Which cranial nerve controls the superior oblique muscle of the eye?", a:"Trochlear nerve; CN IV"},
+      {q:"Which cortical area integrates multimodal sensory information?", a:"Association cortex"},
+      {q:"Which spinal tract conveys pain and temperature from the body?", a:"Spinothalamic tract"},
+      {q:"Which cranial nerve controls tongue movement?", a:"Hypoglossal nerve; CN XII"},
+      {q:"Which glial cells maintain ionic balance around neurons?", a:"Astrocytes"},
+      {q:"Which cortical area controls voluntary hand movements?", a:"Primary motor cortex (hand area)"},
+      {q:"Which brainstem structure contains the cardiac, respiratory, and vasomotor centers?", a:"Medulla oblongata"},
+    ];
+
+    // --- UTILITIES ---------------------------------------------------------
+    const norm = s => (s||"").toString().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    function isCorrect(user, expected){
+      const u = norm(user);
+      const e = norm(expected);
+      if (!u) return false;
+      if (u === e) return true;
+      // allow abbreviations separated by ; or () or ,
+      const parts = expected.split(/[;()]|\bor\b|,|\//i).map(p=>norm(p)).filter(Boolean);
+      if (parts.some(p => p === u)) return true;
+      // fuzzy: substring if long enough
+      if (u.length >= 3 && (e.includes(u) || u.includes(e))) return true;
+      return false;
+    }
+
+    // --- STATE -------------------------------------------------------------
+    let idx = 0, correct = 0, attempted = 0, streak = 0;
+    const stack = document.getElementById('stack');
+    const template = document.getElementById('cardTemplate');
+
+    function renderCard(i){
+      stack.innerHTML = '';
+      const data = QA[i];
+      const node = template.content.firstElementChild.cloneNode(true);
+      node.querySelector('.qnum').textContent = `Question ${i+1} / ${QA.length}`;
+      node.querySelector('.question').textContent = data.q;
+      const input = node.querySelector('input');
+      const result = node.querySelector('.result');
+      const progressBar = node.querySelector('.progress i');
+      progressBar.style.width = `${(i)/(QA.length)*100}%`;
+
+      function praise(){
+        const lines = [
+          "Correct — neuro royalty. 👑",
+          "Hell yes, synapses are firing!",
+          "Cortex-level brilliance detected.",
+          "Clean hit. Myelin-smooth." ,
+          "Chef's kiss. 🧠💋",
+	  "Wow… even you got that right?",
+	  "Look at you, pretending to know things… and actually doing it.",
+	  "Careful, smarty… you might start to annoy me.",
+	  "Finally, a correct answer! I almost fainted.",
+	  "Don’t get cocky… but yes, that’s right.",
+	  "Well, well… someone’s trying hard. Cute.",
+	  "Impressive… for a little brain like yours.",
+	  "Huh, you surprised me. Again.",
+	  "Don’t think this makes you a genius… but okay.",
+	  "That’s… actually correct. I’m shocked.",
+	  "Look at you, being productive for once.",
+	  "Is this a fluke, or are you smart? Hmm…",
+	  "Wow, I didn’t expect that from you… nicely done.",
+	  "Careful, keep this up and I might have to brag about you.",
+	  "You got it… I’m judging you anyway.",
+	  "Not bad, little one… not bad at all.",
+	  "Stop showing off, but keep doing this.",
+	  "Huh… competent. That’s new.",
+	  "Look at you, trying and succeeding. Adorable.",
+	  "Even a broken clock is right twice a day… I see your version.",
+	  "Correct again… don’t let it get to your head.",
+	  "I’m impressed… for someone like you.",
+	  "Keep it up… maybe you’re not completely hopeless.",
+	  "You got it right. Miracles do happen.",
+	  "Finally, something to brag about… not that you can.",
+          "You’re learning… slowly, but learning.",
+	  "Look at you, little genius in training.",
+	  "Well, I’ll be… you actually nailed it.",
+	  "Keep going, maybe you’ll earn a cookie.",
+	  "Who knew you had it in you? Not me.",
+	  "Good job… don’t let it get to your head.",
+	  "Congratulations… I’m mildly impressed.",
+	  "Look at that, little scholar. Cute.",
+	  "Even I have to admit, you did well.",
+	  "You got this one… barely, but you did.",
+	  "Not terrible… I’ll take it.",
+	  "Wow, a correct answer. I’m shook.",
+	  "You’re learning, finally. Slow, but learning.",
+	  "Don’t get used to praise… but good work.",
+	  "Look at you… being smart for once.",
+	  "Correct! Try not to ruin it with the next one.",        
+];
+        return lines[Math.floor(Math.random()*lines.length)];
+      }
+      function roast(){
+        const lines = [
+          "Nope. That was dendrite-level chaos.",
+          "Wrong. Did a microglia nibble your last neuron?",
+          "Missed it. Park your ego in the cerebellum and try again.",
+          "Incorrect. Your hippocampus just rage-quit.",
+          "Nah. That answer tripped over its own axon.",
+	  "Wow… you really fucked that up.",
+  	  "Congratulations, you managed to be wrong again.",
+  	  "Did you even try, or is failure your hobby?",
+   	  "Wrong. Again. Shocking… not really.",
+  	  "Seriously? That’s the best you can do?",
+   	  "Oh, look, another mistake… thrilling.",
+  	  "Do you enjoy looking stupid, or is it natural?",
+ 	  "Wrong… and somehow proud of it, I bet.",
+ 	  "Are you trying to disappoint me, or is it effortless?",
+	  "That’s… impressively bad.",
+  	  "Even a toddler could have done better.",
+ 	  "Wrong. I can feel your brain crying.",
+ 	  "Wow… a masterclass in failure.",
+	  "Do you want a medal for screwing this up?",
+ 	  "Wrong, but hey… at least you’re consistent.",
+ 	  "Ah, yes… another glorious disaster.",
+ 	  "Keep it up, little disaster. I’m entertained.",
+ 	  "Your wrongness is… almost artistic.",
+ 	  "Wrong. Again. How utterly predictable.",
+ 	  "Congrats, you’re still terrible at this.",
+ 	  "Oh, honey… that’s just painful to watch.",
+ 	  "Wrong, and you should feel it.",
+ 	  "Wow, you really outdid yourself in failing.",
+ 	  "Wrong, but don’t worry… mediocrity suits you.",
+ 	  "Another one bites the dust… your dignity.",
+ 	  "Congratulations, you’ve officially lost brain points.",
+  	 "Wrong. And I’m not even mad… just impressed.",
+  	 "Your mistakes are starting to look intentional.",
+ 	  "Wow, that’s almost a talent… for failure.",
+ 	  "Wrong. Again. I’m not surprised.",
+ 	  "Did you study at all, or just wing it beautifully?",
+ 	  "Wrong… I can feel your soul shrinking.",
+  	  "Ah, yes… spectacularly wrong.",
+ 	  "Congratulations, you’re a pro at screwing up.",
+  	  "Wrong, and I can’t stop laughing.",
+ 	  "Even I didn’t think you could be this wrong.",
+ 	  "Wrong again… you’re really committed.",
+	  "Oh, look at you… failing with flair.",
+   	  "Wrong. But hey, at least you tried… barely.",
+   	  "Keep going, little idiot. It’s cute watching you fail.",
+
+
+        ];
+        return lines[Math.floor(Math.random()*lines.length)];
+      }
+
+      function setFeedback(ok){
+        const mean = document.getElementById('meanToggle').checked;
+        if (ok){ result.textContent = praise(); result.style.color = 'var(--good)'; }
+        else{
+          result.textContent = mean ? roast() : "Not quite — peek the answer and keep going.";
+          result.style.color = 'var(--bad)';
+        }
+      }
+
+      const checkBtn = node.querySelector('.checkBtn');
+      const nextBtn = node.querySelector('.nextBtn');
+      const prevBtn = node.querySelector('.prevBtn');
+      const revealBtn = node.querySelector('.revealBtn');
+
+      function check(){
+        const ok = isCorrect(input.value, data.a);
+        attempted++; if (ok){ correct++; streak++; } else { streak = 0; }
+        setFeedback(ok);
+        updateHUD();
+        if(ok){
+          next();
+        }
+      }
+
+      function next(){
+        if (idx < QA.length-1){ idx++; renderCard(idx); }
+        else { finish(); }
+      }
+      function prev(){ if (idx>0){ idx--; renderCard(idx);} }
+
+      checkBtn.addEventListener('click', check);
+      nextBtn.addEventListener('click', next);
+      prevBtn.addEventListener('click', prev);
+      revealBtn.addEventListener('click', ()=>{
+        result.textContent = `Answer: ${data.a}`;
+        result.style.color = 'var(--muted)';
+      });
+
+      input.addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ check(); }});
+
+      // Swipe handling (touch + mouse drag)
+      let startX=null, currentX=null;
+      const threshold = 60;
+      const onStart = (x)=>{ startX = x; currentX = x; node.style.transition='none'; };
+      const onMove  = (x)=>{ if(startX==null) return; currentX=x; const dx=x-startX; node.style.transform=`translateX(${dx}px) rotate(${dx/40}deg)`; node.style.opacity = 1 - Math.min(Math.abs(dx)/300, .4); };
+      const onEnd   = ()=>{
+        if(startX==null) return; const dx = currentX-startX; node.style.transition='transform .2s ease, opacity .2s ease';
+        if (dx>threshold){ prev(); }
+        else if (dx<-threshold){ next(); }
+        else { node.style.transform=''; node.style.opacity='1'; }
+        startX = currentX = null;
+      };
+      node.addEventListener('touchstart', e=> onStart(e.touches[0].clientX), {passive:true});
+      node.addEventListener('touchmove',  e=> onMove(e.touches[0].clientX), {passive:true});
+      node.addEventListener('touchend',   onEnd);
+      node.addEventListener('mousedown',  e=> onStart(e.clientX));
+      window.addEventListener('mousemove',e=> onMove(e.clientX));
+      window.addEventListener('mouseup',  onEnd);
+
+      stack.appendChild(node);
+      input.focus();
+      updateHUD();
+    }
+
+    function updateHUD(){
+      document.getElementById('score').textContent = `Score ${correct} / ${attempted}`;
+      document.getElementById('streak').textContent = `Streak ${streak}🔥`;
+    }
+
+    function finish(){
+      stack.innerHTML = '';
+      const div = document.createElement('div');
+      div.className = 'card fade';
+      div.innerHTML = `
+        <div class="qnum">All done</div>
+        <div class="grow"><h2 class="question">You reached the end. ${correct}/${attempted} correct. ${attempted? Math.round(correct/attempted*100):0}%.</h2></div>
+        <div class="answer">
+          <button class="btn primary" id="restart">Restart</button>
+          <button class="btn ghost" id="review">Review Answers</button>
+        </div>
+        <div class="footer"><div class="pill"><span class="result">Tip: use <span class="kbd">←</span>/<span class="kbd">→</span> or swipe to navigate.</span></div></div>
+        <div class="progress"><i style="width:100%"></i></div>
+      `;
+      stack.appendChild(div);
+      div.querySelector('#restart').addEventListener('click', ()=>{ idx=0; correct=0; attempted=0; streak=0; renderCard(idx); });
+      div.querySelector('#review').addEventListener('click', ()=>{
+        // simple review: list Q/A
+        const r = document.createElement('div');
+        r.className='card fade';
+        r.style.overflow='auto';
+        r.innerHTML = `<div class="qnum">Quick Review</div>` + QA.map((x,i)=>`<div style="padding:10px 0; border-top:1px solid #ffffff22"><div style="color:var(--muted); font-size:12px">#${i+1}</div><div style="font-weight:700">${x.q}</div><div style="opacity:.9">${x.a}</div></div>`).join('');
+        stack.innerHTML='';
+        stack.appendChild(r);
+      });
+    }
+
+    // Keyboard navigation
+    window.addEventListener('keydown', (e)=>{
+      if (e.key==='ArrowRight'){ if(idx<QA.length-1){ idx++; renderCard(idx);} }
+      if (e.key==='ArrowLeft'){ if(idx>0){ idx--; renderCard(idx);} }
+    });
+
+    // Boot
+    renderCard(idx);
+  </script>
+</body>
+</html>
